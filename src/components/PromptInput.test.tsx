@@ -27,3 +27,63 @@ describe('PromptInput', () => {
     expect(screen.getByRole('button', { name: '생성 중...' })).toBeDisabled();
   });
 });
+
+describe('PromptInput 길이 제한', () => {
+  it('입력한 글자 수를 "현재/500" 형태로 보여준다', async () => {
+    const user = userEvent.setup();
+    render(<PromptInput onGenerate={vi.fn()} isLoading={false} />);
+    expect(screen.getByText('0/500')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox'), '카드');
+    expect(screen.getByText('2/500')).toBeInTheDocument();
+  });
+
+  it('정확히 500자면 오류 없이 생성 버튼이 활성이다', async () => {
+    const user = userEvent.setup();
+    render(<PromptInput onGenerate={vi.fn()} isLoading={false} />);
+
+    await user.click(screen.getByRole('textbox'));
+    await user.paste('가'.repeat(500));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '컴포넌트 생성' })).toBeEnabled();
+  });
+
+  it('501자면 오류 메시지를 보여주고 생성 버튼이 비활성이다', async () => {
+    const user = userEvent.setup();
+    render(<PromptInput onGenerate={vi.fn()} isLoading={false} />);
+
+    await user.click(screen.getByRole('textbox'));
+    await user.paste('가'.repeat(501));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '프롬프트는 500자까지 입력할 수 있습니다. 1자를 줄여주세요.',
+    );
+    expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: '컴포넌트 생성' })).toBeDisabled();
+  });
+
+  it('500자를 넘으면 Ctrl+Enter로도 제출되지 않는다', async () => {
+    const onGenerate = vi.fn();
+    const user = userEvent.setup();
+    render(<PromptInput onGenerate={onGenerate} isLoading={false} />);
+
+    await user.click(screen.getByRole('textbox'));
+    await user.paste('가'.repeat(501));
+    await user.keyboard('{Control>}{Enter}{/Control}');
+
+    expect(onGenerate).not.toHaveBeenCalled();
+  });
+
+  it('초과분을 지우면 오류가 사라지고 다시 제출할 수 있다', async () => {
+    const user = userEvent.setup();
+    render(<PromptInput onGenerate={vi.fn()} isLoading={false} />);
+
+    await user.click(screen.getByRole('textbox'));
+    await user.paste('가'.repeat(501));
+    await user.keyboard('{Backspace}');
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '컴포넌트 생성' })).toBeEnabled();
+  });
+});

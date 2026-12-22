@@ -136,6 +136,31 @@
   color: #7a819a;
 }
 
+.prompt-meta {
+  display: flex;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.prompt-count {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
+
+.prompt-count--over {
+  color: var(--red);
+}
+
+.prompt-error {
+  padding: 0 8px;
+  background: var(--red);
+  color: #ffffff;
+}
+
+.prompt-textarea[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
 /* ---------- 버튼 ---------- */
 
 .btn {
