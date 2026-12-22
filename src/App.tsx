@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react';
 import { PromptInput } from './components/PromptInput';
 import { ComponentCard } from './components/ComponentCard';
 import { useComponentGenerator } from './hooks/useComponentGenerator';
+import { usePersistentState } from './hooks/usePersistentState';
+import { addToHistory } from './utils/promptHistory';
+import { parseBoolean, parseProvider, parseString, parseStringList } from './utils/persistedParsers';
+import { STORAGE_KEYS } from './utils/storage';
 import type { Provider } from './types';
 import './App.css';
 
@@ -11,9 +15,27 @@ const PROVIDER_CONFIG = {
 } as const;
 
 function App() {
-  const [apiKey, setApiKey] = useState('');
+  // API 키는 기본적으로 저장하지 않는다. 미리보기가 같은 origin에서 AI 생성 코드를
+  // 실행하므로, 저장된 키는 생성 코드가 localStorage로 읽어 갈 수 있다.
+  const [rememberKey, setRememberKey] = usePersistentState(
+    STORAGE_KEYS.rememberKey,
+    false,
+    parseBoolean,
+  );
+  const [apiKey, setApiKey] = usePersistentState(STORAGE_KEYS.apiKey, '', parseString, {
+    enabled: rememberKey,
+  });
   const [showKey, setShowKey] = useState(false);
-  const [provider, setProvider] = useState<Provider>('google');
+  const [provider, setProvider] = usePersistentState<Provider>(
+    STORAGE_KEYS.provider,
+    'google',
+    parseProvider,
+  );
+  const [history, setHistory] = usePersistentState<string[]>(
+    STORAGE_KEYS.history,
+    [],
+    parseStringList,
+  );
   const [envKeys, setEnvKeys] = useState<Record<Provider, boolean>>({
     anthropic: false,
     google: false,
@@ -35,6 +57,7 @@ function App() {
       alert(`${PROVIDER_CONFIG[provider].label} API 키를 입력하거나 .env에 설정해주세요.`);
       return;
     }
+    setHistory((prev) => addToHistory(prev, prompt));
     generate(prompt, apiKey || undefined, provider);
   };
 
@@ -66,7 +89,12 @@ function App() {
 
       <main className="workspace">
         <section className="win composer-panel" aria-labelledby="prompt-title">
-          <PromptInput onGenerate={handleGenerate} isLoading={isLoading} />
+          <PromptInput
+            onGenerate={handleGenerate}
+            isLoading={isLoading}
+            history={history}
+            onClearHistory={() => setHistory([])}
+          />
         </section>
 
         <aside className="win settings-panel" aria-labelledby="settings-title">
@@ -110,6 +138,19 @@ function App() {
                   {showKey ? '숨기기' : '보기'}
                 </button>
               </div>
+              <label className="remember-key">
+                <input
+                  type="checkbox"
+                  checked={rememberKey}
+                  onChange={(e) => setRememberKey(e.target.checked)}
+                />
+                이 브라우저에 키 기억하기
+              </label>
+              {rememberKey && (
+                <p className="remember-key-warning">
+                  키가 이 브라우저에 평문으로 저장되며, 미리보기에서 실행되는 AI 생성 코드가 읽을 수 있습니다. 공용 PC에서는 켜지 마세요.
+                </p>
+              )}
               <p className={`key-status ${hasEnvKey ? 'key-status--ready' : ''}`}>
                 <span className="led" aria-hidden="true" />
                 {hasEnvKey ? '.env 키가 연결되어 있습니다.' : '직접 입력하거나 서버 환경변수를 설정하세요.'}

@@ -256,6 +256,36 @@
   background: var(--yellow);
 }
 
+.prompt-history {
+  margin-top: 22px;
+}
+
+.prompt-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.btn-clear-history {
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+.prompt-history-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prompt-history-list .example-chip {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 /* ---------- 설정 ---------- */
 
 .settings-panel .win-body {
@@ -315,6 +345,27 @@
 
 .key-status--ready .led {
   background: #3fcf6e;
+}
+
+.remember-key {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.remember-key input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--red);
+}
+
+.remember-key-warning {
+  margin-top: 8px;
+  padding: 4px 8px;
+  background: var(--yellow);
+  border: 2px solid var(--ink);
 }
 
 /* ---------- 오류 ---------- */
@@ -604,7 +655,8 @@
   }
 
   .prompt-form,
-  .prompt-examples {
+  .prompt-examples,
+  .prompt-history-list {
     grid-template-columns: minmax(0, 1fr);
   }
 

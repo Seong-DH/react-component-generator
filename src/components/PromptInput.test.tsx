@@ -87,3 +87,36 @@ describe('PromptInput 길이 제한', () => {
     expect(screen.getByRole('button', { name: '컴포넌트 생성' })).toBeEnabled();
   });
 });
+
+describe('PromptInput 최근 프롬프트', () => {
+  it('기록이 없으면 최근 프롬프트 영역을 보여주지 않는다', () => {
+    render(<PromptInput onGenerate={vi.fn()} isLoading={false} history={[]} />);
+    expect(screen.queryByText('최근 프롬프트')).not.toBeInTheDocument();
+  });
+
+  it('기록을 버튼으로 보여주고 누르면 입력창에 채운다', async () => {
+    const user = userEvent.setup();
+    render(<PromptInput onGenerate={vi.fn()} isLoading={false} history={['로그인 폼', '검색 바']} />);
+
+    await user.click(screen.getByRole('button', { name: '검색 바' }));
+
+    expect(screen.getByRole('textbox')).toHaveValue('검색 바');
+  });
+
+  it('기록 지우기를 누르면 onClearHistory가 호출된다', async () => {
+    const onClearHistory = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <PromptInput
+        onGenerate={vi.fn()}
+        isLoading={false}
+        history={['로그인 폼']}
+        onClearHistory={onClearHistory}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '기록 지우기' }));
+
+    expect(onClearHistory).toHaveBeenCalledTimes(1);
+  });
+});
