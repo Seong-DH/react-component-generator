@@ -31,3 +31,5 @@ jsdom 환경, `afterEach`에서 `cleanup` 자동 실행 (test/setup.ts:6). 버�
 - 미리보기 영역(`.preview-render`)은 생성 코드를 실행하는 곳이다. 앱 테마 CSS가 생성 컴포넌트에 새지 않도록 전역 요소 선택자(`button`, `h1` 등)에 스타일을 추가하지 않는다. index.css:48-53의 `font: inherit` 같은 최소 리셋만 유지한다.
 - 모션은 `prefers-reduced-motion` 대응이 있다 (App.css 하단). 새 애니메이션도 같은 블록에서 끈다.
 - `alert()`로 키 누락을 알린다 (App.tsx:35). 이 흐름을 바꾸면 서버 400 응답(server/index.ts:169-174)과 중복 안내가 되지 않게 한다.
+- localStorage 키는 `STORAGE_KEYS`(utils/storage.ts)에만 정의하고 `rcg:` 접두사를 쓴다. 저장 상태는 `usePersistentState`로 다루며, 읽은 값은 반드시 `utils/persistedParsers.ts`의 파서로 검증한다 (스키마가 바뀌거나 값이 깨져도 앱이 죽지 않게 하기 위함).
+- 사용자가 입력한 API 키가 `rcg:apiKey`에 평문으로 저장된다. 이 값을 로그, 에러 메시지, 서버 외 다른 곳으로 보내지 않는다.
