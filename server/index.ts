@@ -1,5 +1,17 @@
 import { stripCodeFences, ensureRenderCall } from './generator';
 import { withModelFallback } from './fallback';
+import {
+  buildEventStream,
+  createUpstreamSignal,
+  extractAnthropicDelta,
+  extractGoogleDelta,
+  toErrorResponse,
+} from './stream';
+import { parseGenerateBody } from './request';
+import type { Provider } from './request';
+
+// 스트리밍 요청 전체의 제한 시간. 상류가 멈춰도 연결이 무한정 열려 있지 않게 한다.
+const STREAM_TIMEOUT_MS = 120_000;
 
 // 우선순위 순서. 앞 모델이 실패하면 다음 모델로 폴백한다.
 const GOOGLE_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash'];
@@ -53,8 +65,6 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
-
-type Provider = 'anthropic' | 'google';
 
 const ENV_KEYS: Record<Provider, string | undefined> = {
   anthropic: process.env.ANTHROPIC_API_KEY,
@@ -135,6 +145,57 @@ async function callGoogle(prompt: string, apiKey: string): Promise<string> {
   return withModelFallback(GOOGLE_MODELS, (model) => callGoogleModel(prompt, apiKey, model));
 }
 
+// 스트리밍 호출. 연결(HTTP 상태) 단계의 실패는 여기서 던져 JSON 에러 응답으로 매핑되고,
+// 본문이 흐르기 시작한 뒤의 실패는 스트림 error 이벤트로 전달된다.
+async function openAnthropicStream(prompt: string, apiKey: string, signal: AbortSignal): Promise<Response> {
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 4096,
+      stream: true,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Claude API error: ${response.status}`);
+  }
+  return response;
+}
+
+async function openGoogleStream(
+  prompt: string,
+  apiKey: string,
+  model: string,
+  signal: AbortSignal
+): Promise<Response> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: 8192 },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini API error: ${response.status}`);
+  }
+  return response;
+}
+
 const server = Bun.serve({
   port: 3002,
   async fetch(req) {
@@ -158,24 +219,17 @@ const server = Bun.serve({
 
     if (req.method === 'POST' && url.pathname === '/api/generate') {
       try {
-        const { prompt, apiKey, provider = 'anthropic' } = (await req.json()) as {
-          prompt: string;
-          apiKey?: string;
-          provider?: Provider;
-        };
+        const parsed = parseGenerateBody(await req.json().catch(() => undefined));
+        if (!parsed.ok) {
+          return Response.json({ error: parsed.error }, { status: parsed.status, headers: CORS_HEADERS });
+        }
+        const { prompt, apiKey, provider } = parsed.value;
 
         const resolvedKey = resolveApiKey(provider, apiKey);
 
         if (!resolvedKey) {
           return Response.json(
             { error: `API key is required. Set ${provider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GOOGLE_API_KEY'} in .env or enter it manually.` },
-            { status: 400, headers: CORS_HEADERS }
-          );
-        }
-
-        if (!prompt) {
-          return Response.json(
-            { error: 'Prompt is required' },
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -189,26 +243,55 @@ const server = Bun.serve({
 
         return Response.json({ code }, { headers: CORS_HEADERS });
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
+        const { status, error } = toErrorResponse(err);
+        return Response.json({ error }, { status, headers: CORS_HEADERS });
+      }
+    }
 
-        if (message.includes('503')) {
+    if (req.method === 'POST' && url.pathname === '/api/generate/stream') {
+      try {
+        const parsed = parseGenerateBody(await req.json().catch(() => undefined));
+        if (!parsed.ok) {
+          return Response.json({ error: parsed.error }, { status: parsed.status, headers: CORS_HEADERS });
+        }
+        const { prompt, apiKey, provider } = parsed.value;
+
+        const resolvedKey = resolveApiKey(provider, apiKey);
+
+        if (!resolvedKey) {
           return Response.json(
-            { error: 'API 서버가 일시적으로 과부하 상태입니다. 잠시 후 다시 시도해주세요.' },
-            { status: 503, headers: CORS_HEADERS }
+            { error: `API key is required. Set ${provider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GOOGLE_API_KEY'} in .env or enter it manually.` },
+            { status: 400, headers: CORS_HEADERS }
           );
         }
 
-        if (message.includes('429')) {
-          return Response.json(
-            { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
-            { status: 429, headers: CORS_HEADERS }
-          );
-        }
+        // 클라이언트가 끊거나 제한 시간이 지나면 폴백 중이든 스트리밍 중이든 상류 요청도 중단된다.
+        const upstreamSignal = createUpstreamSignal(req.signal, STREAM_TIMEOUT_MS);
 
-        return Response.json(
-          { error: message },
-          { status: 500, headers: CORS_HEADERS }
-        );
+        const upstream =
+          provider === 'google'
+            ? await withModelFallback(GOOGLE_MODELS, (model) =>
+                openGoogleStream(prompt, resolvedKey, model, upstreamSignal.signal)
+              )
+            : await openAnthropicStream(prompt, resolvedKey, upstreamSignal.signal);
+
+        const body = buildEventStream({
+          upstreamBody: upstream.body!,
+          extract: provider === 'google' ? extractGoogleDelta : extractAnthropicDelta,
+          finalize: (text) => ensureRenderCall(stripCodeFences(text)),
+          onCancel: upstreamSignal.abort,
+        });
+
+        return new Response(body, {
+          headers: {
+            ...CORS_HEADERS,
+            'Content-Type': 'application/x-ndjson; charset=utf-8',
+            'Cache-Control': 'no-cache',
+          },
+        });
+      } catch (err) {
+        const { status, error } = toErrorResponse(err);
+        return Response.json({ error }, { status, headers: CORS_HEADERS });
       }
     }
 
