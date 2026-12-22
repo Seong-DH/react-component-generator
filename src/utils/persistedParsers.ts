@@ -1,9 +1,14 @@
 import type { GeneratedComponent, Provider } from '../types';
+import { MAX_COMPONENTS } from './componentList';
 
 const PROVIDERS: readonly Provider[] = ['anthropic', 'google'];
 
 export function parseString(raw: unknown): string | undefined {
   return typeof raw === 'string' ? raw : undefined;
+}
+
+export function parseBoolean(raw: unknown): boolean | undefined {
+  return typeof raw === 'boolean' ? raw : undefined;
 }
 
 export function parseProvider(raw: unknown): Provider | undefined {
@@ -29,8 +34,8 @@ function parseComponent(raw: unknown): GeneratedComponent | undefined {
   return { id, prompt, code, createdAt: date };
 }
 
-/** 저장된 컴포넌트 목록을 복원한다. createdAt은 Date로 되돌리고 깨진 항목은 버린다. */
+/** 저장된 컴포넌트 목록을 복원한다. createdAt은 Date로 되돌리고, 깨진 항목은 버리며, 최근 MAX_COMPONENTS개만 남긴다. */
 export function parseComponents(raw: unknown): GeneratedComponent[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  return raw.flatMap((item) => parseComponent(item) ?? []);
+  return raw.flatMap((item) => parseComponent(item) ?? []).slice(0, MAX_COMPONENTS);
 }

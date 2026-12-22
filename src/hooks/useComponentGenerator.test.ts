@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useComponentGenerator } from './useComponentGenerator';
 import { STORAGE_KEYS } from '../utils/storage';
+import { MAX_COMPONENTS } from '../utils/componentList';
 
 const stored = [
   { id: 'a', prompt: '카드', code: 'const A = () => null;', createdAt: '2026-12-22T01:02:03.000Z' },
@@ -34,6 +35,27 @@ describe('useComponentGenerator 저장', () => {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.components) ?? '[]');
     expect(saved).toHaveLength(1);
     expect(saved[0].prompt).toBe('새 컴포넌트');
+  });
+
+  it('최대 개수에 도달한 상태에서 생성하면 가장 오래된 컴포넌트를 버린다', async () => {
+    const full = Array.from({ length: MAX_COMPONENTS }, (_, i) => ({
+      ...stored[0],
+      id: `old${i}`,
+    }));
+    localStorage.setItem(STORAGE_KEYS.components, JSON.stringify(full));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ code: 'const N = () => null;' }) })),
+    );
+    const { result } = renderHook(() => useComponentGenerator());
+
+    await act(() => result.current.generate('신규', undefined, 'google'));
+
+    await waitFor(() => expect(result.current.components[0].prompt).toBe('신규'));
+    expect(result.current.components).toHaveLength(MAX_COMPONENTS);
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.components) ?? '[]');
+    expect(saved).toHaveLength(MAX_COMPONENTS);
+    expect(saved.map((c: { id: string }) => c.id)).not.toContain(`old${MAX_COMPONENTS - 1}`);
   });
 
   it('컴포넌트를 삭제하면 저장소에서도 사라진다', () => {

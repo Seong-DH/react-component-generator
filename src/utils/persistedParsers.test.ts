@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseComponents, parseProvider, parseString, parseStringList } from './persistedParsers';
+import { MAX_COMPONENTS } from './componentList';
+import { parseBoolean, parseComponents, parseProvider, parseString, parseStringList } from './persistedParsers';
 
 describe('parseString', () => {
   it('문자열이면 그대로 반환한다', () => {
@@ -7,6 +8,16 @@ describe('parseString', () => {
   });
   it('문자열이 아니면 undefined를 반환한다', () => {
     expect(parseString(42)).toBeUndefined();
+  });
+});
+
+describe('parseBoolean', () => {
+  it('불리언이면 그대로 반환한다', () => {
+    expect(parseBoolean(true)).toBe(true);
+    expect(parseBoolean(false)).toBe(false);
+  });
+  it('불리언이 아니면 undefined를 반환한다', () => {
+    expect(parseBoolean('true')).toBeUndefined();
   });
 });
 
@@ -57,6 +68,13 @@ describe('parseComponents', () => {
     ]);
     expect(result).toHaveLength(1);
     expect(result?.[0].id).toBe('1');
+  });
+
+  it('저장된 목록이 최대 개수를 넘으면 최근 항목만 남긴다', () => {
+    const many = Array.from({ length: MAX_COMPONENTS + 5 }, (_, i) => ({ ...valid, id: String(i) }));
+    const result = parseComponents(many);
+    expect(result).toHaveLength(MAX_COMPONENTS);
+    expect(result?.[0].id).toBe('0');
   });
 
   it('배열이 아니면 undefined를 반환한다', () => {

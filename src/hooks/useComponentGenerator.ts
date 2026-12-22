@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { usePersistentState } from './usePersistentState';
 import { parseComponents } from '../utils/persistedParsers';
+import { addComponent } from '../utils/componentList';
 import { STORAGE_KEYS } from '../utils/storage';
 import type { GeneratedComponent, Provider } from '../types';
 
@@ -46,7 +47,7 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
         createdAt: new Date(),
       };
 
-      setComponents((prev) => [newComponent, ...prev]);
+      setComponents((prev) => addComponent(prev, newComponent));
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
       setError(message);
