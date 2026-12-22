@@ -48,6 +48,7 @@ bunx vitest run server/fallback.test.ts   # 단일 파일
 
 - Google만 모델 폴백 (server/index.ts:5, 134-136)과 `MAX_TOKENS` 절단 감지 (server/index.ts:123)가 있다.
 - Anthropic은 단일 모델 고정(server/index.ts:77), `max_tokens` 4096(78), 절단 감지 없음.
+- 스트리밍(`/api/generate/stream`)에서도 같은 비대칭이 유지된다. Google의 모델 폴백은 연결 단계 실패에만 적용된다. 코드가 일부 전송된 뒤의 `MAX_TOKENS` 절단이나 중간 오류는 폴백하지 않고 error 이벤트로 끝난다 (server/stream.ts `extractGoogleDelta`). Anthropic 스트림은 `max_tokens` 절단을 감지하지 않아 잘린 코드가 그대로 `done`으로 나간다.
 - 공통 응답 처리를 바꿀 때 두 경로를 모두 확인한다. 한쪽에만 있는 처리를 다른 쪽에 이식할지는 사용자에게 확인한다.
 
 ### Test Boundary
