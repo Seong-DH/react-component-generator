@@ -81,3 +81,27 @@ describe('usePersistentState enabled 옵션', () => {
     expect(localStorage.getItem('k')).toBe('"value"');
   });
 });
+
+describe('usePersistentState 데이터 보호', () => {
+  it('저장된 값이 검증에 실패해도 값을 바꾸기 전에는 원본을 덮어쓰지 않는다', () => {
+    localStorage.setItem('k', JSON.stringify(123));
+    const { result } = renderHook(() => usePersistentState('k', 'init', parseString));
+
+    expect(result.current[0]).toBe('init');
+    expect(localStorage.getItem('k')).toBe('123');
+  });
+
+  it('검증에 실패한 뒤 값을 바꾸면 새 값으로 저장한다', () => {
+    localStorage.setItem('k', JSON.stringify(123));
+    const { result } = renderHook(() => usePersistentState('k', 'init', parseString));
+
+    act(() => result.current[1]('changed'));
+
+    expect(localStorage.getItem('k')).toBe('"changed"');
+  });
+
+  it('값을 바꾸지 않았다면 마운트만으로 저장소에 쓰지 않는다', () => {
+    renderHook(() => usePersistentState('k', 'init', parseString));
+    expect(localStorage.getItem('k')).toBeNull();
+  });
+});

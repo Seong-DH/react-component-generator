@@ -62,3 +62,20 @@ describe('App API 키 저장', () => {
     expect(screen.getByLabelText('API 키')).toHaveValue('AIza-kept');
   });
 });
+
+describe('App 키 기억하기 경고', () => {
+  it('켜기 전에는 경고를 보여주지 않는다', () => {
+    render(<App />);
+    expect(screen.queryByText(/평문으로 저장/)).not.toBeInTheDocument();
+  });
+
+  it('켜면 AI 생성 코드가 키를 읽을 수 있다는 점을 알린다', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByLabelText('이 브라우저에 키 기억하기'));
+
+    expect(screen.getByText(/AI 생성 코드가 읽을 수 있습니다/)).toBeInTheDocument();
+    expect(screen.getByText(/공용 PC에서는 켜지 마세요/)).toBeInTheDocument();
+  });
+});

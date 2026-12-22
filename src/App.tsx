@@ -148,7 +148,7 @@ function App() {
               </label>
               {rememberKey && (
                 <p className="remember-key-warning">
-                  키가 이 브라우저에 평문으로 저장됩니다. 공용 PC에서는 켜지 마세요.
+                  키가 이 브라우저에 평문으로 저장되며, 미리보기에서 실행되는 AI 생성 코드가 읽을 수 있습니다. 공용 PC에서는 켜지 마세요.
                 </p>
               )}
               <p className={`key-status ${hasEnvKey ? 'key-status--ready' : ''}`}>
