@@ -24,6 +24,10 @@ bunx vitest run server/fallback.test.ts   # 단일 파일
 - API 키 값을 클라이언트로 반환하지 않는다. `/api/config`는 불리언만 반환한다 (server/index.ts:150-153). 키는 서버 `process.env`에서만 읽는다 (server/index.ts:59-62).
 - Google 요청 URL에 API 키가 쿼리로 들어간다 (server/index.ts:99). 해당 URL을 로그, 에러 메시지, 응답에 포함하지 않는다.
 - `.env`는 커밋하지 않는다 (.gitignore, .worktreeinclude). 키 이름은 `.env.example` 기준.
+- 민감 파일은 읽기, 수정, 출력, 우회 접근 모두 금지한다. 대상: `.env`, `.env.*`(`.env.example` 제외), `*credential*`, `*secret*`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`, `~/.ssh`, `~/.aws`. `.claude/settings.json`의 `permissions.deny`가 도구 수준에서 차단한다 (Read, Edit, 주요 Bash/PowerShell 읽기 명령).
+- deny에 막혀도 `cat`, `type`, `Get-Content`, `printenv`, 스크립트, 서브에이전트 등 다른 경로로 우회하지 않는다. 값이 필요하면 사용자에게 요청한다.
+- 키 설정 여부는 `/api/config`의 불리언으로만 확인한다. 키 이름이 필요하면 `.env.example`만 읽는다.
+- 민감 파일 패턴을 추가하거나 deny 규칙을 완화할 때는 사용자 승인을 받는다.
 
 ### Hard Constraint (AI 생성 코드의 실행 제약)
 
@@ -64,6 +68,7 @@ Stack: React 19, TypeScript, Vite 8, Vitest, Bun (API 프록시), react-live, An
 - 설치와 실행 개요는 README.md 참조 (여기에 반복하지 않는다).
 - TypeScript 제약: `verbatimModuleSyntax`, `erasableSyntaxOnly` (tsconfig.app.json). 타입은 `import type`으로 가져오고, enum, namespace, 생성자 매개변수 프로퍼티를 쓰지 않는다.
 - 커밋: `<type>: <한국어 요약>` (feat, fix, refactor, chore). `/commit` 스킬 사용 (.claude/skills/commit/SKILL.md). 푸시는 사용자 요청 시에만.
+- 코드를 생성하거나 수정하는 작업을 마치면 사용자에게 보고하기 전에 `evaluator` 서브 에이전트(.claude/agents/evaluator.md)를 호출한다. 변경 파일 경로와 작업 의도를 넘기고, 판정이 `수정 필요`/`차단`이면 결함을 고친 뒤 다시 호출한다. 문서, 설정만 바뀐 작업은 제외한다.
 - Maintenance Policy: 이 문서의 규칙과 코드가 어긋난 것을 발견하면 작업을 멈추지 말고 마지막에 AGENTS.md 수정을 제안한다.
 
 ## Context Map
