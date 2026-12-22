@@ -4,6 +4,8 @@ import { MAX_PROMPT_LENGTH, validatePrompt } from '../utils/promptValidation';
 interface PromptInputProps {
   onGenerate: (prompt: string) => void;
   isLoading: boolean;
+  history?: string[];
+  onClearHistory?: () => void;
 }
 
 const EXAMPLES = [
@@ -15,7 +17,12 @@ const EXAMPLES = [
   '테이블 행 상세보기 패널. 선택한 고객의 기본 정보와 최근 활동 표시',
 ];
 
-export function PromptInput({ onGenerate, isLoading }: PromptInputProps) {
+export function PromptInput({
+  onGenerate,
+  isLoading,
+  history = [],
+  onClearHistory,
+}: PromptInputProps) {
   const [prompt, setPrompt] = useState('');
   const validation = validatePrompt(prompt);
 
@@ -89,6 +96,30 @@ export function PromptInput({ onGenerate, isLoading }: PromptInputProps) {
             </button>
           ))}
         </div>
+        {history.length > 0 && (
+          <div className="prompt-history">
+            <div className="prompt-history-head">
+              <p className="examples-label">최근 프롬프트</p>
+              {onClearHistory && (
+                <button type="button" className="btn btn-clear-history" onClick={onClearHistory}>
+                  기록 지우기
+                </button>
+              )}
+            </div>
+            <div className="prompt-history-list">
+              {history.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className="example-chip"
+                  onClick={() => handleExampleClick(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

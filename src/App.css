@@ -256,6 +256,36 @@
   background: var(--yellow);
 }
 
+.prompt-history {
+  margin-top: 22px;
+}
+
+.prompt-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.btn-clear-history {
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+.prompt-history-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prompt-history-list .example-chip {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 /* ---------- 설정 ---------- */
 
 .settings-panel .win-body {
@@ -604,7 +634,8 @@
   }
 
   .prompt-form,
-  .prompt-examples {
+  .prompt-examples,
+  .prompt-history-list {
     grid-template-columns: minmax(0, 1fr);
   }
 
