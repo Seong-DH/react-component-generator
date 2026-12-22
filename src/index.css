@@ -1,0 +1,68 @@
+@font-face {
+  font-family: 'Galmuri14';
+  src: url('galmuri/dist/Galmuri14.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GalmuriMono11';
+  src: url('galmuri/dist/GalmuriMono11.woff2') format('woff2');
+  font-display: swap;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  --desk: #2e5b66;
+  --desk-dot: #3b6e7a;
+  --case: #cbc8ba;
+  --case-dark: #a9a695;
+  --paper: #f2f1ea;
+  --ink: #1d2848;
+  --ink-soft: #4a5472;
+  --red: #c8381f;
+  --red-dark: #a42c17;
+  --yellow: #f2b632;
+  --green: #2f7d4f;
+  --font-ui: 'Galmuri14', 'Malgun Gothic', 'Apple SD Gothic Neo', monospace;
+  --font-code: 'GalmuriMono11', 'Galmuri14', Consolas, monospace;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--desk);
+  background-image: radial-gradient(var(--desk-dot) 1.5px, transparent 1.5px);
+  background-size: 8px 8px;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--yellow);
+  color: var(--ink);
+}
