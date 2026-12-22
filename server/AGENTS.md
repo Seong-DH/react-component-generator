@@ -26,7 +26,8 @@ bunx vitest run server/
 
 ## Local Golden Rules
 
-- 에러 메시지에 HTTP 상태 코드를 넣어야 한다. `/api/generate`는 `message.includes('503')`, `includes('429')` 문자열 매칭으로 상태를 결정한다 (index.ts:194, 201). 호출 함수의 에러 포맷(`... API error: ${status}`, index.ts:85, 112)을 바꾸면 503/429 안내가 500으로 떨어진다.
+- 에러 메시지에 HTTP 상태 코드를 넣어야 한다. `/api/generate`와 `/api/generate/stream`은 `mapGenerateError`(stream.ts)가 메시지의 `\b503\b`, `\b429\b` 정규식 매칭으로 상태를 결정한다. 호출 함수의 에러 포맷(`... API error: ${status}`)이나 스트림 error 청크의 메시지(`extractGoogleDelta`)를 바꾸면 503/429 안내가 500으로 떨어진다.
+- 요청 본문은 `parseGenerateBody`(request.ts)로 검증한다. `provider`는 화이트리스트라서 `ENV_KEYS[provider]`에 프로토타입 키가 들어가지 않는다. 새 Provider를 추가하면 `PROVIDERS`(request.ts)에도 넣는다.
 - `withModelFallback`은 중간 실패를 버리고 마지막 에러만 던진다 (fallback.ts:15-19). 첫 모델의 429가 마지막 모델의 다른 에러에 가려질 수 있음을 감안한다.
 - `provider` 기본값은 서버에서 `anthropic` (index.ts:161)이고 프론트 기본값은 `google` (src/App.tsx:16). 요청에 `provider`를 항상 명시하는 현재 동작 (useComponentGenerator.ts:26)을 유지한다.
 - 클라이언트 키가 서버 `.env` 키보다 우선한다 (index.ts:65). 순서를 뒤집지 않는다.

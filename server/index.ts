@@ -1,12 +1,17 @@
 import { stripCodeFences, ensureRenderCall } from './generator';
 import { withModelFallback } from './fallback';
 import {
-  encodeEvent,
+  buildEventStream,
+  createUpstreamSignal,
   extractAnthropicDelta,
   extractGoogleDelta,
-  mapGenerateError,
-  streamDeltas,
+  toErrorResponse,
 } from './stream';
+import { parseGenerateBody } from './request';
+import type { Provider } from './request';
+
+// 스트리밍 요청 전체의 제한 시간. 상류가 멈춰도 연결이 무한정 열려 있지 않게 한다.
+const STREAM_TIMEOUT_MS = 120_000;
 
 // 우선순위 순서. 앞 모델이 실패하면 다음 모델로 폴백한다.
 const GOOGLE_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash'];
@@ -60,8 +65,6 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
-
-type Provider = 'anthropic' | 'google';
 
 const ENV_KEYS: Record<Provider, string | undefined> = {
   anthropic: process.env.ANTHROPIC_API_KEY,
@@ -216,24 +219,17 @@ const server = Bun.serve({
 
     if (req.method === 'POST' && url.pathname === '/api/generate') {
       try {
-        const { prompt, apiKey, provider = 'anthropic' } = (await req.json()) as {
-          prompt: string;
-          apiKey?: string;
-          provider?: Provider;
-        };
+        const parsed = parseGenerateBody(await req.json().catch(() => undefined));
+        if (!parsed.ok) {
+          return Response.json({ error: parsed.error }, { status: parsed.status, headers: CORS_HEADERS });
+        }
+        const { prompt, apiKey, provider } = parsed.value;
 
         const resolvedKey = resolveApiKey(provider, apiKey);
 
         if (!resolvedKey) {
           return Response.json(
             { error: `API key is required. Set ${provider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GOOGLE_API_KEY'} in .env or enter it manually.` },
-            { status: 400, headers: CORS_HEADERS }
-          );
-        }
-
-        if (!prompt) {
-          return Response.json(
-            { error: 'Prompt is required' },
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -247,20 +243,18 @@ const server = Bun.serve({
 
         return Response.json({ code }, { headers: CORS_HEADERS });
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        const { status, error } = mapGenerateError(message);
+        const { status, error } = toErrorResponse(err);
         return Response.json({ error }, { status, headers: CORS_HEADERS });
       }
     }
 
     if (req.method === 'POST' && url.pathname === '/api/generate/stream') {
-      const upstreamAbort = new AbortController();
       try {
-        const { prompt, apiKey, provider = 'anthropic' } = (await req.json()) as {
-          prompt: string;
-          apiKey?: string;
-          provider?: Provider;
-        };
+        const parsed = parseGenerateBody(await req.json().catch(() => undefined));
+        if (!parsed.ok) {
+          return Response.json({ error: parsed.error }, { status: parsed.status, headers: CORS_HEADERS });
+        }
+        const { prompt, apiKey, provider } = parsed.value;
 
         const resolvedKey = resolveApiKey(provider, apiKey);
 
@@ -271,46 +265,21 @@ const server = Bun.serve({
           );
         }
 
-        if (!prompt) {
-          return Response.json(
-            { error: 'Prompt is required' },
-            { status: 400, headers: CORS_HEADERS }
-          );
-        }
+        // 클라이언트가 끊거나 제한 시간이 지나면 폴백 중이든 스트리밍 중이든 상류 요청도 중단된다.
+        const upstreamSignal = createUpstreamSignal(req.signal, STREAM_TIMEOUT_MS);
 
         const upstream =
           provider === 'google'
             ? await withModelFallback(GOOGLE_MODELS, (model) =>
-                openGoogleStream(prompt, resolvedKey, model, upstreamAbort.signal)
+                openGoogleStream(prompt, resolvedKey, model, upstreamSignal.signal)
               )
-            : await openAnthropicStream(prompt, resolvedKey, upstreamAbort.signal);
-        const extract = provider === 'google' ? extractGoogleDelta : extractAnthropicDelta;
-        const encoder = new TextEncoder();
+            : await openAnthropicStream(prompt, resolvedKey, upstreamSignal.signal);
 
-        let cancelled = false;
-        const body = new ReadableStream<Uint8Array>({
-          async start(controller) {
-            const send = (event: unknown) => {
-              if (!cancelled) controller.enqueue(encoder.encode(encodeEvent(event)));
-            };
-            try {
-              let text = '';
-              for await (const delta of streamDeltas(upstream.body!, extract)) {
-                text += delta;
-                send({ type: 'delta', text: delta });
-              }
-              send({ type: 'done', code: ensureRenderCall(stripCodeFences(text)) });
-            } catch (err) {
-              const message = err instanceof Error ? err.message : 'Unknown error';
-              send({ type: 'error', error: mapGenerateError(message).error });
-            } finally {
-              if (!cancelled) controller.close();
-            }
-          },
-          cancel() {
-            cancelled = true;
-            upstreamAbort.abort();
-          },
+        const body = buildEventStream({
+          upstreamBody: upstream.body!,
+          extract: provider === 'google' ? extractGoogleDelta : extractAnthropicDelta,
+          finalize: (text) => ensureRenderCall(stripCodeFences(text)),
+          onCancel: upstreamSignal.abort,
         });
 
         return new Response(body, {
@@ -321,8 +290,7 @@ const server = Bun.serve({
           },
         });
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        const { status, error } = mapGenerateError(message);
+        const { status, error } = toErrorResponse(err);
         return Response.json({ error }, { status, headers: CORS_HEADERS });
       }
     }
