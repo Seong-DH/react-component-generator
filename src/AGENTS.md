@@ -32,4 +32,5 @@ jsdom 환경, `afterEach`에서 `cleanup` 자동 실행 (test/setup.ts:6). 버�
 - 모션은 `prefers-reduced-motion` 대응이 있다 (App.css 하단). 새 애니메이션도 같은 블록에서 끈다.
 - `alert()`로 키 누락을 알린다 (App.tsx:35). 이 흐름을 바꾸면 서버 400 응답(server/index.ts:169-174)과 중복 안내가 되지 않게 한다.
 - localStorage 키는 `STORAGE_KEYS`(utils/storage.ts)에만 정의하고 `rcg:` 접두사를 쓴다. 저장 상태는 `usePersistentState`로 다루며, 읽은 값은 반드시 `utils/persistedParsers.ts`의 파서로 검증한다 (스키마가 바뀌거나 값이 깨져도 앱이 죽지 않게 하기 위함).
-- 사용자가 입력한 API 키가 `rcg:apiKey`에 평문으로 저장된다. 이 값을 로그, 에러 메시지, 서버 외 다른 곳으로 보내지 않는다.
+- API 키는 사용자가 "이 브라우저에 키 기억하기"를 켰을 때만 `rcg:apiKey`에 평문으로 저장한다 (App.tsx의 `enabled: rememberKey`). 기본값을 켜지 않는다. 미리보기가 같은 origin에서 AI 생성 코드를 실행하므로 저장된 키는 생성 코드가 읽어 갈 수 있다. 이 값을 로그, 에러 메시지, 서버 외 다른 곳으로 보내지 않는다.
+- 저장하는 컴포넌트 수는 `MAX_COMPONENTS`(utils/componentList.ts)로 제한한다. 목록에 항목을 더할 때는 `addComponent`를 쓴다.

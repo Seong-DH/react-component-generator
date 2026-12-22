@@ -36,3 +36,48 @@ describe('usePersistentState', () => {
     expect(localStorage.getItem('k')).toBe('"ab"');
   });
 });
+
+describe('usePersistentState enabled 옵션', () => {
+  it('enabled가 false면 값을 바꿔도 저장하지 않는다', () => {
+    const { result } = renderHook(() =>
+      usePersistentState('k', 'init', parseString, { enabled: false }),
+    );
+    act(() => result.current[1]('secret'));
+    expect(localStorage.getItem('k')).toBeNull();
+  });
+
+  it('enabled가 false면 이미 저장된 값을 불러오지 않고 지운다', () => {
+    localStorage.setItem('k', JSON.stringify('old'));
+    const { result } = renderHook(() =>
+      usePersistentState('k', 'init', parseString, { enabled: false }),
+    );
+    expect(result.current[0]).toBe('init');
+    expect(localStorage.getItem('k')).toBeNull();
+  });
+
+  it('enabled를 true에서 false로 바꾸면 저장된 값을 지운다', () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }) => usePersistentState('k', 'init', parseString, { enabled }),
+      { initialProps: { enabled: true } },
+    );
+    act(() => result.current[1]('value'));
+    expect(localStorage.getItem('k')).toBe('"value"');
+
+    rerender({ enabled: false });
+
+    expect(localStorage.getItem('k')).toBeNull();
+    expect(result.current[0]).toBe('value');
+  });
+
+  it('enabled를 false에서 true로 바꾸면 현재 값을 저장한다', () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }) => usePersistentState('k', 'init', parseString, { enabled }),
+      { initialProps: { enabled: false } },
+    );
+    act(() => result.current[1]('value'));
+
+    rerender({ enabled: true });
+
+    expect(localStorage.getItem('k')).toBe('"value"');
+  });
+});

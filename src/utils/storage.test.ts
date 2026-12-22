@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { readStorage, writeStorage } from './storage';
+import { readStorage, removeStorage, writeStorage } from './storage';
 
 beforeEach(() => {
   localStorage.clear();
@@ -40,5 +40,20 @@ describe('writeStorage', () => {
       throw new Error('quota');
     });
     expect(() => writeStorage('k', 'v')).not.toThrow();
+  });
+});
+
+describe('removeStorage', () => {
+  it('저장된 값을 지운다', () => {
+    localStorage.setItem('k', '"v"');
+    removeStorage('k');
+    expect(localStorage.getItem('k')).toBeNull();
+  });
+
+  it('localStorage 접근이 막혀 있어도 던지지 않는다', () => {
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    expect(() => removeStorage('k')).not.toThrow();
   });
 });
